@@ -1,0 +1,9 @@
+backgroundImage: "url('/hero.jpg')"
+room2Igame: "url('/room2.jpg)
+pool.jpg: "url('/pool.jpg)
+<Image
+ src="/room1.jpg"
+ width={500}
+ height={300}
+ alt="Luxury Room"
+/>

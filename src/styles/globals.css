@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --hideaway: #2C2C2C;
+  --haven: #D4AF37;
+}
+
+html, body, #__next {
+  height: 100%;
+}
+
+body {
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  background-color: var(--warmwhite, #F8F6F2);
+  color: var(--hideaway);
+}
+
+a { color: var(--haven); }
+
+.btn-primary { @apply bg-haven text-white px-4 py-2 rounded shadow; }
+.card { @apply bg-white rounded shadow overflow-hidden; }
+
+.header-shadow {
+  box-shadow: 0 2px 6px rgba(44,44,44,0.08);
+}
