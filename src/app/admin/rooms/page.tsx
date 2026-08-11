@@ -25,7 +25,7 @@ export default function AdminRooms(){
     if (!db) return;
 
     await addDoc(collection(db, 'rooms'), { ...form, images: [], createdAt: new Date().toISOString() });
-    setForm({ name:'', price:0, capacity:2, slug:'' });
+    setForm({ name:'', price:1000, capacity:2, slug:'' });
     fetchRooms();
   };
 

@@ -175,7 +175,7 @@ export default function Home() {
 
           <div className="shadow rounded-xl overflow-hidden">
             <img
-              src="/room1.jpg"
+              src="/room2.jpg"
               className="h-64 w-full object-cover"
             />
             <div className="p-6">
@@ -191,7 +191,7 @@ export default function Home() {
 
           <div className="shadow rounded-xl overflow-hidden">
             <img
-              src="/room2.jpg"
+              src="/room1.jpg"
               className="h-64 w-full object-cover"
             />
             <div className="p-6">
