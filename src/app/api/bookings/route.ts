@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { addDoc, collection } from "firebase/firestore";
+import { addDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db, isFirebaseConfigured } from "@/lib/firebase";
+import crypto from "crypto";
 
 function formatDate(date: Date) {
   const year = date.getFullYear();
@@ -71,6 +72,9 @@ export async function POST(req: Request) {
       );
     }
 
+    const checksumSource = `${guestName}|${email}|${roomId}|${checkIn}|${checkOut}|${amount}`;
+    const checksum = crypto.createHash("sha256").update(checksumSource).digest("hex");
+
     const booking = {
       guestName,
       email,
@@ -82,19 +86,68 @@ export async function POST(req: Request) {
       extras,
       service,
       amount,
+      checksum,
       paymentStatus: "pending",
       bookingStatus: "requested",
       createdAt: new Date().toISOString(),
       bookingDate: formatDate(new Date()),
     };
+    // If an admin-backed Cloud Function URL is provided, forward the booking there
+    const functionsBase = process.env.FIREBASE_FUNCTIONS_BASE_URL;
+    if (functionsBase) {
+      try {
+        const resp = await fetch(`${functionsBase.replace(/\/+$/, "")}/createBooking`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(booking),
+        });
 
-    const ref = await addDoc(collection(db, "bookings"), booking);
+        const payload = await resp.json();
+        if (!resp.ok) {
+          console.error("Functions createBooking error:", payload);
+          return NextResponse.json({ success: false, error: payload?.error || 'Functions error' }, { status: resp.status });
+        }
 
-    return NextResponse.json({
-      success: true,
-      bookingId: ref.id,
-      booking,
-    });
+        return NextResponse.json({ success: true, bookingId: payload.id, note: payload.note ?? null });
+      } catch (err) {
+        console.error("Error forwarding to createBooking function:", err);
+        // fallthrough to client SDK path below
+      }
+    }
+
+    // Prevent duplicate bookings: search for an existing booking with the same checksum
+    try {
+      const bookingsRef = collection(db, "bookings");
+      const q = query(bookingsRef, where("checksum", "==", checksum));
+      const snap = await getDocs(q);
+
+      if (!snap.empty) {
+        const existing = snap.docs[0];
+        return NextResponse.json({
+          success: true,
+          bookingId: existing.id,
+          booking: existing.data(),
+          note: "duplicate",
+        });
+      }
+
+      const ref = await addDoc(collection(db, "bookings"), booking);
+
+      return NextResponse.json({
+        success: true,
+        bookingId: ref.id,
+        booking,
+      });
+    } catch (err) {
+      console.error("Error saving booking:", err);
+      return NextResponse.json(
+        {
+          success: false,
+          error: err instanceof Error ? err.message : String(err),
+        },
+        { status: 500 }
+      );
+    }
   } catch (error) {
     console.error("Booking save failed:", error);
     return NextResponse.json(

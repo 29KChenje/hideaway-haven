@@ -1,6 +1,7 @@
 import * as functions from 'firebase-functions';
 import * as admin from 'firebase-admin';
 import sendgrid from '@sendgrid/mail';
+import * as crypto from 'crypto';
 
 admin.initializeApp();
 
@@ -46,4 +47,46 @@ export const onBookingCreated = functions.firestore.document('bookings/{bookingI
   };
   await sendgrid.send(msg);
   return null;
+});
+
+// HTTPS endpoint to create bookings using Admin SDK (bypasses client security rules)
+export const createBooking = functions.https.onRequest(async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(204).send('');
+  }
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+  }
+
+  try {
+    const data = req.body || {};
+    const { email, roomId, checkIn, checkOut, amount } = data as any;
+
+    if (!email || !roomId || !checkIn || !checkOut || !amount) {
+      return res.status(400).json({ success: false, error: 'Missing required booking fields' });
+    }
+
+    const checksum = crypto
+      .createHash('sha256')
+      .update(`${email}|${roomId}|${checkIn}|${checkOut}|${amount}`)
+      .digest('hex');
+
+    const bookingsRef = admin.firestore().collection('bookings');
+    const existing = await bookingsRef.where('checksum', '==', checksum).limit(1).get();
+    if (!existing.empty) {
+      return res.json({ success: true, id: existing.docs[0].id, note: 'duplicate' });
+    }
+
+    const toSave = { ...data, checksum, createdAt: admin.firestore.FieldValue.serverTimestamp() } as any;
+    const docRef = await bookingsRef.add(toSave);
+    return res.json({ success: true, id: docRef.id });
+  } catch (err) {
+    console.error('createBooking error', err);
+    return res.status(500).json({ success: false, error: 'Internal Server Error' });
+  }
 });

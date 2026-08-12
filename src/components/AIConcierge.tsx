@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 
 const welcomeMessage =
   "Hello! I’m Hideaway Haven’s AI concierge. I can help with room options, amenities, tours, airport transfers, and the booking process.";
@@ -13,6 +13,16 @@ export default function AIConcierge() {
   const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; text: string }>>([
     { role: "assistant", text: welcomeMessage },
   ]);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const quickQuestions = [
+    "What rooms do you offer?",
+    "Do you offer breakfast?",
+    "Do you provide airport transfers?",
+    "What attractions are nearby?",
+    "How do I book?",
+    "What tours do you recommend?",
+  ];
 
   async function sendMessage() {
     const trimmedMessage = message.trim();
@@ -35,22 +45,27 @@ export default function AIConcierge() {
       const data = await res.json();
 
       if (!res.ok || !data?.success) {
-        throw new Error(data?.error || "AI Concierge is temporarily unavailable.");
+        if (data?.reply) {
+          setMessages((prev) => [...prev, { role: "assistant", text: data.reply }]);
+        } else {
+          throw new Error(data?.error || "AI Concierge is temporarily unavailable.");
+        }
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          { role: "assistant", text: data.reply || "I’m here to help you plan your Hideaway Haven stay." },
+        ]);
       }
-
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", text: data.reply || "I’m here to help with your stay at Hideaway Haven." },
-      ]);
     } catch (err) {
       const messageText = err instanceof Error ? err.message : "AI Concierge is temporarily unavailable.";
       setError(messageText);
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", text: messageText },
-      ]);
+      setMessages((prev) => [...prev, { role: "assistant", text: messageText }]);
     } finally {
       setIsSending(false);
+      // scroll to bottom
+      setTimeout(() => {
+        if (containerRef.current) containerRef.current.scrollTop = containerRef.current.scrollHeight;
+      }, 50);
     }
   }
 
@@ -71,7 +86,7 @@ export default function AIConcierge() {
       </button>
 
       {open && (
-        <div className="fixed bottom-24 right-6 z-50 w-[min(92vw,380px)] rounded-2xl border border-gray-200 bg-white shadow-2xl">
+        <div className="fixed bottom-24 right-4 z-50 w-[min(96vw,420px)] max-h-[92vh] rounded-2xl border border-gray-200 bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
             <h2 className="text-lg font-bold text-gray-900">Hideaway AI Concierge</h2>
             <button
@@ -84,13 +99,10 @@ export default function AIConcierge() {
             </button>
           </div>
 
-          <div className="flex h-[420px] flex-col px-4 py-3">
-            <div className="mb-3 flex-1 overflow-y-auto rounded-lg bg-gray-50 p-3">
+          <div className="flex h-[72vh] max-h-[72vh] flex-col px-4 py-3">
+            <div ref={containerRef} className="mb-3 flex-1 overflow-y-auto rounded-lg bg-gray-50 p-3">
               {messages.map((item, index) => (
-                <div
-                  key={`${item.role}-${index}`}
-                  className={`mb-3 ${item.role === "user" ? "text-right" : "text-left"}`}
-                >
+                <div key={`${item.role}-${index}`} className={`mb-3 ${item.role === "user" ? "text-right" : "text-left"}`}>
                   <span
                     className={`inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm ${
                       item.role === "user" ? "bg-haven text-white" : "bg-white text-gray-700 shadow-sm"
@@ -99,6 +111,22 @@ export default function AIConcierge() {
                     {item.text}
                   </span>
                 </div>
+              ))}
+            </div>
+
+            <div className="mb-3 flex flex-wrap gap-2">
+              {quickQuestions.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => {
+                    setMessage(q);
+                    void sendMessage();
+                  }}
+                  className="rounded bg-white px-3 py-1 text-xs text-gray-700 shadow-sm"
+                >
+                  {q}
+                </button>
               ))}
             </div>
 
